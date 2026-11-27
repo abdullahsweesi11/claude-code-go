@@ -8,6 +8,7 @@ import (
 
 	"github.com/openai/openai-go/v3"
 	"github.com/openai/openai-go/v3/option"
+	"github.com/openai/openai-go/v3/packages/param"
 )
 
 func main() {
@@ -46,6 +47,27 @@ func main() {
 					OfUser: &openai.ChatCompletionUserMessageParam{
 						Content: openai.ChatCompletionUserMessageParamContentUnion{
 							OfString: openai.String(prompt),
+						},
+					},
+				},
+			},
+			Tools: []openai.ChatCompletionToolUnionParam{
+				{
+					OfFunction: &openai.ChatCompletionFunctionToolParam{
+						Type: "function",
+						Function: openai.FunctionDefinitionParam{
+							Name:        "Read",
+							Description: param.Opt[string]{Value: "Read and return the contents of a file"},
+							Parameters: openai.FunctionParameters{
+								"Type": "Object",
+								"Properties": map[string]any{
+									"FilePath": map[string]any{
+										"Type":        "string",
+										"Description": "The path to the file to read",
+									},
+								},
+								"Required": []string{"FilePath"},
+							},
 						},
 					},
 				},
