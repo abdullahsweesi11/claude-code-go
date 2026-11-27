@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/codecrafters-io/claude-code-starter-go/app/tools"
 	"github.com/openai/openai-go/v3"
 	"github.com/openai/openai-go/v3/option"
 	"github.com/openai/openai-go/v3/packages/param"
@@ -82,8 +83,9 @@ func main() {
 		panic("No choices in response")
 	}
 
-	// You can use print statements as follows for debugging, they'll be visible when running tests.
-	fmt.Fprintln(os.Stderr, "Logs from your program will appear here!")
+	if err := tools.ParseToolCalls(resp.Choices); err != nil {
+		fmt.Fprintf(os.Stderr, "error: %v\n", err)
+	}
 
 	// TODO: Uncomment the line below to pass the first stage
 	fmt.Print(resp.Choices[0].Message.Content)
