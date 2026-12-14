@@ -1,14 +1,44 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
 
-	"github.com/codecrafters-io/claude-code-starter-go/app/history"
 	"github.com/codecrafters-io/claude-code-starter-go/app/tools"
 	"github.com/openai/openai-go/v3"
 )
+
+func run(ctx context.Context, prompt string) error {
+	var history = make([]openai.ChatCompletionMessageParamUnion, 0, 5)
+
+	history = append(history, openai.UserMessage(prompt))
+
+	for {
+		resp, err := SendMessage(ctx, history)
+		if err != nil {
+			return err
+		}
+		if len(resp.Choices) == 0 {
+			return errors.New("No choices in response")
+		} else if len(resp.Choices) > 1 {
+			return errors.New("Multiple (>1) choices in response")
+		}
+
+		assistantMsg := resp.Choices[0].Message
+		history = append(history, assistantMsg.ToParam())
+
+		if len(assistantMsg.ToolCalls) == 0 {
+			fmt.Println(assistantMsg.Content)
+			break
+		}
+
+		history = append(history, tools.ExecuteToolCalls(assistantMsg.ToolCalls)...)
+	}
+	return nil
+}
 
 func main() {
 	var prompt string
@@ -16,36 +46,17 @@ func main() {
 	flag.Parse()
 
 	if prompt == "" {
-		panic("Prompt must not be empty")
+		fmt.Fprint(os.Stderr, "error: missing prompt\n")
+		os.Exit(1)
 	}
 
 	InitClient()
 
-	history.InsertMessage(openai.UserMessage(prompt))
+	ctx := context.Background()
 
-	for {
-		resp, err := SendMessage(history.GetHistory())
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "error: %v\n", err)
-			os.Exit(1)
-		}
-		if len(resp.Choices) == 0 {
-			panic("No choices in response")
-		} else if len(resp.Choices) > 1 {
-			panic("Multiple (>1) choices in response")
-		}
-
-		assistantMsg := resp.Choices[0].Message
-		history.InsertMessage(assistantMsg.ToParam())
-
-		if len(assistantMsg.ToolCalls) == 0 {
-			fmt.Println(assistantMsg.Content)
-			break
-		}
-
-		tools.ParseToolCalls(assistantMsg.ToolCalls)
+	err := run(ctx, prompt)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "error: %v\n", err)
+		os.Exit(1)
 	}
-
-	// TODO: Uncomment the line below to pass the first stage
-	// fmt.Print(resp.Choices[0].Message.Content)
 }

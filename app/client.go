@@ -11,6 +11,10 @@ import (
 
 var client openai.Client
 
+var model string
+
+var toolSpecs []openai.ChatCompletionToolUnionParam
+
 func InitClient() {
 	// CodeCrafters sets OPENROUTER_API_KEY and OPENROUTER_BASE_URL when it runs your tests.
 	// To run your program locally, set OPENROUTER_API_KEY to your own OpenRouter key.
@@ -25,27 +29,24 @@ func InitClient() {
 	}
 
 	client = openai.NewClient(option.WithAPIKey(apiKey), option.WithBaseURL(baseUrl))
-}
 
-func callAPI(body openai.ChatCompletionNewParams) (resp *openai.ChatCompletion, err error) {
-	resp, err = client.Chat.Completions.New(context.Background(),
-		body,
-	)
-	return
-}
-
-func SendMessage(messages []openai.ChatCompletionMessageParamUnion) (*openai.ChatCompletion, error) {
 	// CodeCrafters sets OPENROUTER_MODEL to anthropic/claude-haiku-4.5 when it runs your tests. Locally, you can set it to any model.
-	model := os.Getenv("OPENROUTER_MODEL")
+	model = os.Getenv("OPENROUTER_MODEL")
 	if model == "" {
 		model = "anthropic/claude-haiku-4.5"
 	}
 
+	toolSpecs = tools.GetToolSpecs()
+}
+
+func SendMessage(ctx context.Context, messages []openai.ChatCompletionMessageParamUnion) (*openai.ChatCompletion, error) {
 	body := openai.ChatCompletionNewParams{
 		Model:    model,
 		Messages: messages,
-		Tools:    tools.GetToolSpec(),
+		Tools:    toolSpecs,
 	}
 
-	return callAPI(body)
+	return client.Chat.Completions.New(ctx,
+		body,
+	)
 }

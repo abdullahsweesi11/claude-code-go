@@ -10,6 +10,7 @@ type ToolSpec struct {
 	Description        string
 	Properties         map[string]any
 	RequiredProperties []string
+	Handler            func(args map[string]any) (string, error)
 }
 
 var tools = []ToolSpec{
@@ -23,25 +24,27 @@ var tools = []ToolSpec{
 			},
 		},
 		RequiredProperties: []string{"file_path"},
+		Handler:            readFile,
 	},
 	{
 		Name:        "Write",
 		Description: "Write content to a file",
 		Properties: map[string]any{
 			"file_path": map[string]any{
-				"type":    "string",
-				"content": "The path to the file to write to",
+				"type":        "string",
+				"description": "The path to the file to write to",
 			},
 			"content": map[string]any{
-				"type":    "string",
-				"content": "The content to write to the file",
+				"type":        "string",
+				"description": "The content to write to the file",
 			},
 		},
 		RequiredProperties: []string{"file_path", "content"},
+		Handler:            writeToFile,
 	},
 }
 
-func GetToolSpec() []openai.ChatCompletionToolUnionParam {
+func GetToolSpecs() []openai.ChatCompletionToolUnionParam {
 	var result = make([]openai.ChatCompletionToolUnionParam, len(tools))
 
 	for i, t := range tools {
