@@ -2,55 +2,25 @@ package tools
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/codecrafters-io/claude-code-starter-go/app/history"
 	"github.com/openai/openai-go/v3"
-	"github.com/openai/openai-go/v3/packages/param"
 )
 
-type ToolSpec struct {
-	Name               string
-	Description        string
-	Properties         map[string]any
-	RequiredProperties []string
-}
-
-var tools = []ToolSpec{
-	{
-		Name:        "Read",
-		Description: "Read and return the contents of a file",
-		Properties: map[string]any{
-			"FilePath": map[string]any{
-				"Type":        "string",
-				"Description": "The path to the file to read",
-			},
-		},
-		RequiredProperties: []string{"FilePath"},
-	},
-}
-
-func GetToolSpec() []openai.ChatCompletionToolUnionParam {
-	var result = make([]openai.ChatCompletionToolUnionParam, len(tools))
-
-	for i, t := range tools {
-		result[i] = openai.ChatCompletionToolUnionParam{
-			OfFunction: &openai.ChatCompletionFunctionToolParam{
-				Type: "function",
-				Function: openai.FunctionDefinitionParam{
-					Name:        t.Name,
-					Description: param.Opt[string]{Value: t.Description},
-					Parameters: openai.FunctionParameters{
-						"type":       "object",
-						"properties": t.Properties,
-						"required":   t.RequiredProperties,
-					},
-				},
-			},
-		}
+func getArgument(args map[string]any, key string) (string, error) {
+	rawValue, ok := args[key]
+	if !ok {
+		return "", errors.New("Error: missing 'file_path' parameter in Read tool call")
 	}
 
-	return result
+	value, ok := rawValue.(string)
+	if !ok {
+		return "", fmt.Errorf("'file_path' argument was %T (expected string)", rawValue)
+	}
+
+	return value, nil
 }
 
 func ParseToolCalls(calls []openai.ChatCompletionMessageToolCallUnion) {
@@ -66,20 +36,39 @@ func ParseToolCalls(calls []openai.ChatCompletionMessageToolCallUnion) {
 		}
 
 		switch call.Function.Name {
-		case "Read":
-			rawFilePath, ok := args["FilePath"]
-			if !ok {
+		case "Write":
+			filePath, err := getArgument(args, "file_path")
+			if err != nil {
 				history.InsertMessage(openai.ToolMessage(
-					"Error: missing 'FilePath' parameter in Read tool call",
+					err.Error(),
+					call.ID,
+				))
+				continue
+			}
+			content, err := getArgument(args, "content")
+			if err != nil {
+				history.InsertMessage(openai.ToolMessage(
+					err.Error(),
 					call.ID,
 				))
 				continue
 			}
 
-			filePath, ok := rawFilePath.(string)
-			if !ok {
+			result, err := writeToFile(filePath, content)
+			if err != nil {
 				history.InsertMessage(openai.ToolMessage(
-					fmt.Sprintf("'FilePath' argument was %T (expected string)", rawFilePath),
+					fmt.Sprintf("Error writing to file %q: %v", filePath, err),
+					call.ID,
+				))
+				continue
+			}
+
+			history.InsertMessage(openai.ToolMessage(result, call.ID))
+		case "Read":
+			filePath, err := getArgument(args, "file_path")
+			if err != nil {
+				history.InsertMessage(openai.ToolMessage(
+					err.Error(),
 					call.ID,
 				))
 				continue

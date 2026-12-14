@@ -12,3 +12,12 @@ func readFile(filePath string) (string, error) {
 
 	return string(content), nil
 }
+
+func writeToFile(filePath string, content string) (string, error) {
+	err := os.WriteFile(filePath, []byte(content), 0666)
+	if err != nil {
+		return "", err
+	}
+
+	return "File written successfully", nil
+}

@@ -1,0 +1,65 @@
+package tools
+
+import (
+	"github.com/openai/openai-go/v3"
+	"github.com/openai/openai-go/v3/packages/param"
+)
+
+type ToolSpec struct {
+	Name               string
+	Description        string
+	Properties         map[string]any
+	RequiredProperties []string
+}
+
+var tools = []ToolSpec{
+	{
+		Name:        "Read",
+		Description: "Read and return the contents of a file",
+		Properties: map[string]any{
+			"file_path": map[string]any{
+				"type":        "string",
+				"description": "The path to the file to read",
+			},
+		},
+		RequiredProperties: []string{"file_path"},
+	},
+	{
+		Name:        "Write",
+		Description: "Write content to a file",
+		Properties: map[string]any{
+			"file_path": map[string]any{
+				"type":    "string",
+				"content": "The path to the file to write to",
+			},
+			"content": map[string]any{
+				"type":    "string",
+				"content": "The content to write to the file",
+			},
+		},
+		RequiredProperties: []string{"file_path", "content"},
+	},
+}
+
+func GetToolSpec() []openai.ChatCompletionToolUnionParam {
+	var result = make([]openai.ChatCompletionToolUnionParam, len(tools))
+
+	for i, t := range tools {
+		result[i] = openai.ChatCompletionToolUnionParam{
+			OfFunction: &openai.ChatCompletionFunctionToolParam{
+				Type: "function",
+				Function: openai.FunctionDefinitionParam{
+					Name:        t.Name,
+					Description: param.Opt[string]{Value: t.Description},
+					Parameters: openai.FunctionParameters{
+						"type":       "object",
+						"properties": t.Properties,
+						"required":   t.RequiredProperties,
+					},
+				},
+			},
+		}
+	}
+
+	return result
+}
