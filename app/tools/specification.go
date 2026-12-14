@@ -42,6 +42,18 @@ var tools = []ToolSpec{
 		RequiredProperties: []string{"file_path", "content"},
 		Handler:            writeToFile,
 	},
+	{
+		Name:        "Bash",
+		Description: "Execute a shell command",
+		Properties: map[string]any{
+			"command": map[string]any{
+				"type":        "string",
+				"description": "The command to execute",
+			},
+		},
+		RequiredProperties: []string{"command"},
+		Handler:            execCommand,
+	},
 }
 
 func GetToolSpecs() []openai.ChatCompletionToolUnionParam {
