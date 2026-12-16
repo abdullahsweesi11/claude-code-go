@@ -63,20 +63,23 @@ func main() {
 
 	var systemPrompts = make([]string, 0, 1)
 	var userPrompts []string
+	var err error
 
-	modelSkills, err := skills.LoadSkills()
+	err = skills.LoadSkills()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		os.Exit(1)
 	}
 
+	loadedSkills := skills.GetLoadedSkills()
+
 	// Advertise skills
-	if sp := skills.FormatSystemPrompt(modelSkills); sp != "" {
+	if sp := skills.FormatSystemPrompt(loadedSkills); sp != "" {
 		systemPrompts = append(systemPrompts, sp)
 	}
 
 	// Expand requested skills
-	userPrompts = append(userPrompts, skills.ExpandPrompt(modelSkills, prompt)...)
+	userPrompts = append(userPrompts, skills.ExpandPrompt(loadedSkills, prompt)...)
 
 	if len(userPrompts) > 0 {
 		err = run(ctx, userPrompts, systemPrompts)

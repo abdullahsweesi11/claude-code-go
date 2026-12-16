@@ -18,15 +18,21 @@ type Skill struct {
 	Body        string
 }
 
-func LoadSkills() (map[string]Skill, error) {
+var loadedSkills map[string]Skill
+
+func GetLoadedSkills() map[string]Skill {
+	return loadedSkills
+}
+
+func LoadSkills() error {
 	skills := make(map[string]Skill, 5)
 
 	entries, err := os.ReadDir(rootDir)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return skills, nil
+			return nil
 		}
-		return nil, err
+		return err
 	}
 
 	for _, entry := range entries {
@@ -36,14 +42,15 @@ func LoadSkills() (map[string]Skill, error) {
 
 		skill, ok, err := loadSkillFromDir(entry.Name())
 		if err != nil {
-			return nil, err
+			return err
 		}
 		if ok {
 			skills[skill.Name] = skill
 		}
 	}
 
-	return skills, nil
+	loadedSkills = skills
+	return nil
 }
 
 func loadSkillFromDir(folderName string) (Skill, bool, error) {
@@ -142,7 +149,7 @@ func addPathInfo(body, skillName, folderName string) string {
 
 var re = regexp.MustCompile(`\$(?:ARGUMENTS\[(\d+)\]|(\d+))`)
 
-func handleArguments(body string, args []string) string {
+func HandleArguments(body string, args []string) string {
 	var result string
 
 	result = re.ReplaceAllStringFunc(body, func(match string) string {
@@ -175,8 +182,12 @@ func FormatSystemPrompt(loaded map[string]Skill) string {
 	var skillsSystemPrompt strings.Builder
 	skillsSystemPrompt.WriteString("You have access to the following skills:\n\n")
 	for _, s := range loaded {
-		fmt.Fprintf(&skillsSystemPrompt, "- %s: %s\n", s.Name, s.Description)
+		fmt.Fprintf(&skillsSystemPrompt, "- %s: %s.\n", s.Name, s.Description)
 	}
+	skillsSystemPrompt.WriteString(`
+		If a skill matches the user's request, 
+		call the Skill tool with its name and follow the instructions it returns.
+	`)
 
 	return skillsSystemPrompt.String()
 }
@@ -201,7 +212,7 @@ func ExpandPrompt(loaded map[string]Skill, prompt string) []string {
 	}
 
 	for _, s := range requestedSkills {
-		result = append(result, handleArguments(s.Body, skillArgs))
+		result = append(result, HandleArguments(s.Body, skillArgs))
 	}
 
 	return result

@@ -6,6 +6,8 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+
+	"github.com/codecrafters-io/claude-code-starter-go/app/skills"
 )
 
 func getArgument(args map[string]any, key string) (string, error) {
@@ -74,4 +76,25 @@ func execCommand(args map[string]any) (string, error) {
 	}
 
 	return stdout.String(), nil
+}
+
+func loadSkillBody(args map[string]any) (string, error) {
+	skillName, err := getArgument(args, "name")
+	if err != nil {
+		return "", err
+	}
+
+	stringSkillArgs, err := getArgument(args, "args")
+	if err != nil {
+		return "", err
+	}
+	skillArgs := strings.Fields(stringSkillArgs)
+
+	loadedSkills := skills.GetLoadedSkills()
+	skill, ok := loadedSkills[skillName]
+	if !ok {
+		return "", fmt.Errorf("Skill `%s` does not exist", skillName)
+	}
+
+	return skills.HandleArguments(skill.Body, skillArgs), nil
 }

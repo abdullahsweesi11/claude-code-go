@@ -54,6 +54,22 @@ var tools = []ToolSpec{
 		RequiredProperties: []string{"command"},
 		Handler:            execCommand,
 	},
+	{
+		Name:        "Skill",
+		Description: "Load a skill's instructions into the conversation",
+		Properties: map[string]any{
+			"name": map[string]any{
+				"type":        "string",
+				"description": "The name of the skill to use",
+			},
+			"args": map[string]any{
+				"type":        "string",
+				"description": "Optional arguments for the skill",
+			},
+		},
+		RequiredProperties: []string{"command"},
+		Handler:            loadSkillBody,
+	},
 }
 
 func GetToolSpecs() []openai.ChatCompletionToolUnionParam {
