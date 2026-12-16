@@ -13,14 +13,16 @@ import (
 	"github.com/openai/openai-go/v3"
 )
 
-func run(ctx context.Context, prompt string, systemPrompts []string) error {
+func run(ctx context.Context, userPrompts, systemPrompts []string) error {
 	var history = make([]openai.ChatCompletionMessageParamUnion, 0, 5)
 
 	for _, p := range systemPrompts {
 		history = append(history, openai.SystemMessage(p))
 	}
 
-	history = append(history, openai.UserMessage(prompt))
+	for _, p := range userPrompts {
+		history = append(history, openai.UserMessage(p))
+	}
 
 	for {
 		resp, err := SendMessage(ctx, history)
@@ -61,6 +63,7 @@ func main() {
 	ctx := context.Background()
 
 	var systemPrompts = make([]string, 0, 1)
+	var userPrompts []string
 
 	// Advertise skills
 	modelSkills, err := skills.LoadSkills()
@@ -77,22 +80,44 @@ func main() {
 		}
 		systemPrompts = append(systemPrompts, skillsSystemPrompt.String())
 
+		requestedSkills := make([]string, 0, 10)
+		skillArgs := make([]string, 0, 10)
+		expanding := true
 		// Handle slash commands
-		if len(prompt) > 0 && prompt[0] == '/' {
-			items := strings.Fields(prompt)
-			skillName := items[0][1:]
+		for _, item := range strings.Fields(prompt) {
+			if expanding && len(item) > 1 && item[0] == '/' {
+				name := item[1:]
+				if _, ok := modelSkills[name]; ok {
+					requestedSkills = append(requestedSkills, name)
+					continue
+				}
+			}
+			skillArgs = append(skillArgs, item)
+			expanding = false
+		}
 
-			s, ok := modelSkills[skillName]
+		skillUserPrompts := make([]string, 0, len(requestedSkills))
+
+		for _, name := range requestedSkills {
+			s, ok := modelSkills[name]
 			if !ok {
-				fmt.Fprintf(os.Stderr, "error: %v\n", fmt.Errorf("Error: could not find skill `%s`", skillName))
+				fmt.Fprintf(os.Stderr, "error: %v\n", fmt.Errorf("Error: could not find skill `%s`", name))
 				os.Exit(1)
 			}
 
-			prompt = skills.HandleArguments(s.Body, items[1:])
+			skillUserPrompts = append(skillUserPrompts, skills.HandleArguments(s.Body, skillArgs))
+
 		}
+
+		userPrompts = append(userPrompts, skillUserPrompts...)
 	}
 
-	err = run(ctx, prompt, systemPrompts)
+	if len(userPrompts) > 0 {
+		err = run(ctx, userPrompts, systemPrompts)
+	} else {
+		err = run(ctx, []string{prompt}, systemPrompts)
+	}
+
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		os.Exit(1)
