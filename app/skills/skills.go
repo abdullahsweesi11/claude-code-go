@@ -63,7 +63,7 @@ func loadSkillFromDir(folderName string) (Skill, bool, error) {
 			return Skill{}, false, err
 		}
 
-		skill := Skill{Body: body}
+		skill := Skill{}
 		for k, v := range frontMatter {
 			switch k {
 			case "name":
@@ -81,6 +81,10 @@ func loadSkillFromDir(folderName string) (Skill, bool, error) {
 		if skill.Name != folderName {
 			return Skill{}, false, fmt.Errorf("skill folder name (`%s`) not equal to name in frontmatter (`%s`)", folderName, skill.Name)
 		}
+
+		// add location info to skill body
+		body = addPathInfo(body, skill.Name, folderName)
+		skill.Body = body
 
 		return skill, true, nil
 	}
@@ -125,6 +129,15 @@ func readSkillFile(filePath string) (map[string]string, string, error) {
 	}
 
 	return nil, "", errors.New("could not find end of frontmatter")
+}
+
+func addPathInfo(body, skillName, folderName string) string {
+	prefix := fmt.Sprintf(`
+		Skill: %s (located at .claude/skills/%s)\n
+		Paths in the instructions below are relative to that folder.\n\n
+	`, skillName, folderName)
+
+	return prefix + body
 }
 
 var re = regexp.MustCompile(`\$(?:ARGUMENTS\[(\d+)\]|(\d+))`)
