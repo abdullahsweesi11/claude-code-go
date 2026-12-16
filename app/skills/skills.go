@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"os"
 	"path"
+	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -126,4 +128,30 @@ func readSkillFile(path string) (map[string]string, string, error) {
 	}
 
 	return frontMatter, body.String(), nil
+}
+
+func HandleArguments(body string, args []string) string {
+	var result string
+
+	re := regexp.MustCompile(`\$(?:ARGUMENTS\[(\d+)\]|(\d+))`)
+	result = re.ReplaceAllStringFunc(body, func(match string) string {
+		sub := re.FindStringSubmatch(match)
+		idxStr := sub[1]
+		if idxStr == "" {
+			idxStr = sub[2]
+		}
+
+		idx, err := strconv.Atoi(idxStr)
+		if err != nil {
+			return match
+		}
+		if idx < 0 || idx > len(args) {
+			return ""
+		}
+		return args[idx]
+	})
+
+	result = strings.ReplaceAll(result, "$ARGUMENTS", strings.Join(args, " "))
+
+	return result
 }

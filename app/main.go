@@ -79,7 +79,8 @@ func main() {
 
 		// Handle slash commands
 		if len(prompt) > 0 && prompt[0] == '/' {
-			skillName := strings.Split(prompt, " ")[0][1:]
+			items := strings.Fields(prompt)
+			skillName := items[0][1:]
 
 			s, ok := modelSkills[skillName]
 			if !ok {
@@ -87,7 +88,7 @@ func main() {
 				os.Exit(1)
 			}
 
-			prompt = s.Body
+			prompt = skills.HandleArguments(s.Body, items[1:])
 		}
 	}
 
