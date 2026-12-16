@@ -6,7 +6,6 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"strings"
 
 	"github.com/codecrafters-io/claude-code-starter-go/app/skills"
 	"github.com/codecrafters-io/claude-code-starter-go/app/tools"
@@ -65,52 +64,19 @@ func main() {
 	var systemPrompts = make([]string, 0, 1)
 	var userPrompts []string
 
-	// Advertise skills
 	modelSkills, err := skills.LoadSkills()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		os.Exit(1)
 	}
 
-	if len(modelSkills) > 0 {
-		var skillsSystemPrompt strings.Builder
-		skillsSystemPrompt.WriteString("You have access to the following skills:\n\n")
-		for _, s := range modelSkills {
-			fmt.Fprintf(&skillsSystemPrompt, "- %s: %s\n", s.Name, s.Description)
-		}
-		systemPrompts = append(systemPrompts, skillsSystemPrompt.String())
-
-		requestedSkills := make([]string, 0, 10)
-		skillArgs := make([]string, 0, 10)
-		expanding := true
-		// Handle slash commands
-		for _, item := range strings.Fields(prompt) {
-			if expanding && len(item) > 1 && item[0] == '/' {
-				name := item[1:]
-				if _, ok := modelSkills[name]; ok {
-					requestedSkills = append(requestedSkills, name)
-					continue
-				}
-			}
-			skillArgs = append(skillArgs, item)
-			expanding = false
-		}
-
-		skillUserPrompts := make([]string, 0, len(requestedSkills))
-
-		for _, name := range requestedSkills {
-			s, ok := modelSkills[name]
-			if !ok {
-				fmt.Fprintf(os.Stderr, "error: %v\n", fmt.Errorf("Error: could not find skill `%s`", name))
-				os.Exit(1)
-			}
-
-			skillUserPrompts = append(skillUserPrompts, skills.HandleArguments(s.Body, skillArgs))
-
-		}
-
-		userPrompts = append(userPrompts, skillUserPrompts...)
+	// Advertise skills
+	if sp := skills.FormatSystemPrompt(modelSkills); sp != "" {
+		systemPrompts = append(systemPrompts, sp)
 	}
+
+	// Expand requested skills
+	userPrompts = append(userPrompts, skills.ExpandPrompt(modelSkills, prompt)...)
 
 	if len(userPrompts) > 0 {
 		err = run(ctx, userPrompts, systemPrompts)

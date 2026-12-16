@@ -24,7 +24,7 @@ func executeToolCall(call openai.ChatCompletionMessageToolCallUnion) (string, er
 	args := make(map[string]any, 2)
 	err := json.Unmarshal([]byte(call.Function.Arguments), &args)
 	if err != nil {
-		return "", fmt.Errorf("Error: invalid JSON arguments for %s: %v", call.Function.Name, err)
+		return "", fmt.Errorf("invalid JSON arguments for %s: %v", call.Function.Name, err)
 	}
 
 	for _, t := range tools {

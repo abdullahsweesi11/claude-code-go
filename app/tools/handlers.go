@@ -2,7 +2,6 @@ package tools
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -12,7 +11,7 @@ import (
 func getArgument(args map[string]any, key string) (string, error) {
 	rawValue, ok := args[key]
 	if !ok {
-		return "", fmt.Errorf("Error: missing '%s' parameter", key)
+		return "", fmt.Errorf("missing '%s' parameter", key)
 	}
 
 	value, ok := rawValue.(string)
@@ -61,12 +60,7 @@ func execCommand(args map[string]any) (string, error) {
 		return "", err
 	}
 
-	elems := strings.Fields(command)
-	if len(elems) == 0 {
-		return "", errors.New("Empty command cannot be run")
-	}
-
-	cmd := exec.Command(elems[0], elems[1:]...)
+	cmd := exec.Command("sh", "-c", command)
 
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout

@@ -1,7 +1,6 @@
 package skills
 
 import (
-	"bufio"
 	"errors"
 	"fmt"
 	"os"
@@ -35,105 +34,104 @@ func LoadSkills() (map[string]Skill, error) {
 			continue
 		}
 
-		skillFolderName := entry.Name()
-		skillFolderPath := path.Join(rootDir, skillFolderName)
-
-		files, err := os.ReadDir(skillFolderPath)
+		skill, ok, err := loadSkillFromDir(entry.Name())
 		if err != nil {
 			return nil, err
 		}
-
-		for _, f := range files {
-			if !f.IsDir() && strings.ToLower(f.Name()) == "skill.md" {
-				frontMatter, body, err := readSkillFile(path.Join(skillFolderPath, f.Name()))
-				if err != nil {
-					return nil, err
-				}
-
-				var curSkill = Skill{Body: body}
-
-				for k, v := range frontMatter {
-					switch k {
-					case "name":
-						curSkill.Name = v
-					case "description":
-						curSkill.Description = v
-					default:
-						return nil, fmt.Errorf("Error: Invalid frontmatter key `%s`", k)
-					}
-				}
-
-				if curSkill.Name == "" || curSkill.Description == "" {
-					return nil, fmt.Errorf("Error: Skill `%s` does not have a complete frontmatter", skillFolderName)
-				} else if curSkill.Name != skillFolderName {
-					return nil, fmt.Errorf("Error: Skill folder name (`%s`) not equal to name in frontmatter (`%s')", skillFolderName, curSkill.Name)
-				}
-
-				skills[curSkill.Name] = curSkill
-			}
-
+		if ok {
+			skills[skill.Name] = skill
 		}
 	}
 
 	return skills, nil
 }
 
-func readSkillFile(path string) (map[string]string, string, error) {
-	file, err := os.Open(path)
+func loadSkillFromDir(folderName string) (Skill, bool, error) {
+	folderPath := path.Join(rootDir, folderName)
+	files, err := os.ReadDir(folderPath)
 	if err != nil {
-		return nil, "", err
+		return Skill{}, false, err
 	}
-	defer file.Close()
 
-	frontMatter := make(map[string]string, 2)
-	var body strings.Builder
-
-	inFrontMatter := false
-	lineNum := 0
-
-	scanner := bufio.NewScanner(file)
-	for scanner.Scan() {
-		lineNum++
-		line := strings.TrimSpace(scanner.Text())
-
-		if lineNum == 1 {
-			if line == "---" {
-				inFrontMatter = true
-				continue
-			}
-			return nil, "", errors.New("Error: could not find start of frontmatter")
-		}
-
-		if inFrontMatter && line == "---" {
-			inFrontMatter = false
+	for _, f := range files {
+		if f.IsDir() || !strings.EqualFold(f.Name(), "skill.md") {
 			continue
 		}
 
-		if inFrontMatter {
-			key, value, found := strings.Cut(line, ":")
-			if found {
-				key, value = strings.TrimSpace(key), strings.TrimSpace(value)
-				frontMatter[key] = value
-			} else {
-				return nil, "", errors.New("Error: Invalid frontmatter line (no colon)")
+		frontMatter, body, err := readSkillFile(path.Join(folderPath, f.Name()))
+		if err != nil {
+			return Skill{}, false, err
+		}
+
+		skill := Skill{Body: body}
+		for k, v := range frontMatter {
+			switch k {
+			case "name":
+				skill.Name = v
+			case "description":
+				skill.Description = v
+			default:
+				return Skill{}, false, fmt.Errorf("invalid frontmatter key `%s`", k)
 			}
-		} else {
-			body.WriteString(line)
-			body.WriteString("\n")
+		}
+
+		if skill.Name == "" || skill.Description == "" {
+			return Skill{}, false, fmt.Errorf("skill `%s` does not have a complete frontmatter", folderName)
+		}
+		if skill.Name != folderName {
+			return Skill{}, false, fmt.Errorf("skill folder name (`%s`) not equal to name in frontmatter (`%s`)", folderName, skill.Name)
+		}
+
+		return skill, true, nil
+	}
+
+	return Skill{}, false, nil
+}
+
+func readSkillFile(filePath string) (map[string]string, string, error) {
+	raw, err := os.ReadFile(filePath)
+	if err != nil {
+		return nil, "", err
+	}
+	content := strings.ReplaceAll(string(raw), "\r\n", "\n")
+
+	firstLine, rest, hasRest := strings.Cut(content, "\n")
+	if strings.TrimSpace(firstLine) != "---" {
+		return nil, "", errors.New("could not find start of frontmatter")
+	}
+	if !hasRest {
+		return nil, "", errors.New("could not find end of frontmatter")
+	}
+
+	frontMatter := make(map[string]string, 2)
+	for rest != "" {
+		line, next, hasMore := strings.Cut(rest, "\n")
+		rest = next
+
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "---" {
+			return frontMatter, rest, nil
+		}
+
+		key, value, found := strings.Cut(trimmed, ":")
+		if !found {
+			return nil, "", errors.New("invalid frontmatter line (no colon)")
+		}
+		frontMatter[strings.TrimSpace(key)] = strings.TrimSpace(value)
+
+		if !hasMore {
+			break
 		}
 	}
 
-	if err := scanner.Err(); err != nil {
-		return nil, "", err
-	}
-
-	return frontMatter, body.String(), nil
+	return nil, "", errors.New("could not find end of frontmatter")
 }
 
-func HandleArguments(body string, args []string) string {
+var re = regexp.MustCompile(`\$(?:ARGUMENTS\[(\d+)\]|(\d+))`)
+
+func handleArguments(body string, args []string) string {
 	var result string
 
-	re := regexp.MustCompile(`\$(?:ARGUMENTS\[(\d+)\]|(\d+))`)
 	result = re.ReplaceAllStringFunc(body, func(match string) string {
 		sub := re.FindStringSubmatch(match)
 		idxStr := sub[1]
@@ -145,13 +143,53 @@ func HandleArguments(body string, args []string) string {
 		if err != nil {
 			return match
 		}
-		if idx < 0 || idx > len(args) {
+		if idx < 0 || idx >= len(args) {
 			return ""
 		}
 		return args[idx]
 	})
 
 	result = strings.ReplaceAll(result, "$ARGUMENTS", strings.Join(args, " "))
+
+	return result
+}
+
+func FormatSystemPrompt(loaded map[string]Skill) string {
+	if len(loaded) == 0 {
+		return ""
+	}
+
+	var skillsSystemPrompt strings.Builder
+	skillsSystemPrompt.WriteString("You have access to the following skills:\n\n")
+	for _, s := range loaded {
+		fmt.Fprintf(&skillsSystemPrompt, "- %s: %s\n", s.Name, s.Description)
+	}
+
+	return skillsSystemPrompt.String()
+}
+
+func ExpandPrompt(loaded map[string]Skill, prompt string) []string {
+	var result = make([]string, 0, len(loaded))
+
+	requestedSkills := make([]Skill, 0, 10)
+	skillArgs := make([]string, 0, 10)
+	expanding := true
+
+	for _, item := range strings.Fields(prompt) {
+		if expanding && len(item) > 1 && item[0] == '/' {
+			name := item[1:]
+			if s, ok := loaded[name]; ok {
+				requestedSkills = append(requestedSkills, s)
+				continue
+			}
+		}
+		skillArgs = append(skillArgs, item)
+		expanding = false
+	}
+
+	for _, s := range requestedSkills {
+		result = append(result, handleArguments(s.Body, skillArgs))
+	}
 
 	return result
 }
