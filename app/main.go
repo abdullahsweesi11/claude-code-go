@@ -6,13 +6,19 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"strings"
 
+	"github.com/codecrafters-io/claude-code-starter-go/app/skills"
 	"github.com/codecrafters-io/claude-code-starter-go/app/tools"
 	"github.com/openai/openai-go/v3"
 )
 
-func run(ctx context.Context, prompt string) error {
+func run(ctx context.Context, prompt string, systemPrompts []string) error {
 	var history = make([]openai.ChatCompletionMessageParamUnion, 0, 5)
+
+	for _, p := range systemPrompts {
+		history = append(history, openai.SystemMessage(p))
+	}
 
 	history = append(history, openai.UserMessage(prompt))
 
@@ -54,7 +60,38 @@ func main() {
 
 	ctx := context.Background()
 
-	err := run(ctx, prompt)
+	var systemPrompts = make([]string, 0, 1)
+
+	// Advertise skills
+	modelSkills, err := skills.LoadSkills()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "error: %v\n", err)
+		os.Exit(1)
+	}
+
+	if len(modelSkills) > 0 {
+		var skillsSystemPrompt strings.Builder
+		skillsSystemPrompt.WriteString("You have access to the following skills:\n\n")
+		for _, s := range modelSkills {
+			fmt.Fprintf(&skillsSystemPrompt, "- %s: %s\n", s.Name, s.Description)
+		}
+		systemPrompts = append(systemPrompts, skillsSystemPrompt.String())
+
+		// Handle slash commands
+		if len(prompt) > 0 && prompt[0] == '/' {
+			skillName := strings.Split(prompt, " ")[0][1:]
+
+			s, ok := modelSkills[skillName]
+			if !ok {
+				fmt.Fprintf(os.Stderr, "error: %v\n", fmt.Errorf("Error: could not find skill `%s`", skillName))
+				os.Exit(1)
+			}
+
+			prompt = s.Body
+		}
+	}
+
+	err = run(ctx, prompt, systemPrompts)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		os.Exit(1)
