@@ -2,12 +2,15 @@ package tools
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
 	"strings"
 
+	"github.com/codecrafters-io/claude-code-starter-go/app/client"
 	"github.com/codecrafters-io/claude-code-starter-go/app/skills"
+	"github.com/openai/openai-go/v3"
 )
 
 func getArgument(args map[string]any, key string) (string, error) {
@@ -24,7 +27,7 @@ func getArgument(args map[string]any, key string) (string, error) {
 	return value, nil
 }
 
-func readFile(args map[string]any) (string, error) {
+func readFile(ctx context.Context, args map[string]any) (string, error) {
 	filePath, err := getArgument(args, "file_path")
 	if err != nil {
 		return "", err
@@ -38,7 +41,7 @@ func readFile(args map[string]any) (string, error) {
 	return string(content), nil
 }
 
-func writeToFile(args map[string]any) (string, error) {
+func writeToFile(ctx context.Context, args map[string]any) (string, error) {
 	filePath, err := getArgument(args, "file_path")
 	if err != nil {
 		return "", err
@@ -56,7 +59,7 @@ func writeToFile(args map[string]any) (string, error) {
 	return "File written successfully", nil
 }
 
-func execCommand(args map[string]any) (string, error) {
+func execCommand(ctx context.Context, args map[string]any) (string, error) {
 	command, err := getArgument(args, "command")
 	if err != nil {
 		return "", err
@@ -78,7 +81,7 @@ func execCommand(args map[string]any) (string, error) {
 	return stdout.String(), nil
 }
 
-func loadSkillBody(args map[string]any) (string, error) {
+func loadSkillBody(ctx context.Context, args map[string]any) (string, error) {
 	skillName, err := getArgument(args, "name")
 	if err != nil {
 		return "", err
@@ -96,5 +99,21 @@ func loadSkillBody(args map[string]any) (string, error) {
 		return "", fmt.Errorf("Skill `%s` does not exist", skillName)
 	}
 
-	return skills.HandleArguments(skill.Body, skillArgs), nil
+	skillBody := skills.HandleArguments(skill.Body, skillArgs)
+
+	// check whether the skill needs forking
+	// find a way to communicate that back
+	if skill.Context == "fork" {
+		history := make([]openai.ChatCompletionMessageParamUnion, 0, 5)
+		history = append(history, openai.UserMessage(skillBody))
+
+		forkedResult, err := client.AgentLoop(ctx, history)
+		if err != nil {
+			return "", err
+		}
+
+		return fmt.Sprintf("Skill `%s` ran in a different context and returned: %s", skill.Name, forkedResult), nil
+	}
+
+	return skillBody, nil
 }

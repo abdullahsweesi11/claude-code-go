@@ -2,50 +2,14 @@ package main
 
 import (
 	"context"
-	"errors"
 	"flag"
 	"fmt"
 	"os"
 
+	"github.com/codecrafters-io/claude-code-starter-go/app/client"
 	"github.com/codecrafters-io/claude-code-starter-go/app/skills"
 	"github.com/codecrafters-io/claude-code-starter-go/app/tools"
-	"github.com/openai/openai-go/v3"
 )
-
-func run(ctx context.Context, userPrompts, systemPrompts []string) error {
-	var history = make([]openai.ChatCompletionMessageParamUnion, 0, 5)
-
-	for _, p := range systemPrompts {
-		history = append(history, openai.SystemMessage(p))
-	}
-
-	for _, p := range userPrompts {
-		history = append(history, openai.UserMessage(p))
-	}
-
-	for {
-		resp, err := SendMessage(ctx, history)
-		if err != nil {
-			return err
-		}
-		if len(resp.Choices) == 0 {
-			return errors.New("No choices in response")
-		} else if len(resp.Choices) > 1 {
-			return errors.New("Multiple (>1) choices in response")
-		}
-
-		assistantMsg := resp.Choices[0].Message
-		history = append(history, assistantMsg.ToParam())
-
-		if len(assistantMsg.ToolCalls) == 0 {
-			fmt.Println(assistantMsg.Content)
-			break
-		}
-
-		history = append(history, tools.ExecuteToolCalls(assistantMsg.ToolCalls)...)
-	}
-	return nil
-}
 
 func main() {
 	var prompt string
@@ -57,7 +21,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	InitClient()
+	client.InitClient(tools.GetToolSpecs(), tools.ExecuteToolCalls)
 
 	ctx := context.Background()
 
@@ -82,9 +46,9 @@ func main() {
 	userPrompts = append(userPrompts, skills.ExpandPrompt(loadedSkills, prompt)...)
 
 	if len(userPrompts) > 0 {
-		err = run(ctx, userPrompts, systemPrompts)
+		err = client.Run(ctx, userPrompts, systemPrompts)
 	} else {
-		err = run(ctx, []string{prompt}, systemPrompts)
+		err = client.Run(ctx, []string{prompt}, systemPrompts)
 	}
 
 	if err != nil {

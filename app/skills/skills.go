@@ -15,6 +15,7 @@ var rootDir = ".claude/skills/"
 type Skill struct {
 	Name        string
 	Description string
+	Context     string
 	Body        string
 }
 
@@ -77,6 +78,8 @@ func loadSkillFromDir(folderName string) (Skill, bool, error) {
 				skill.Name = v
 			case "description":
 				skill.Description = v
+			case "context":
+				skill.Context = v
 			default:
 				return Skill{}, false, fmt.Errorf("invalid frontmatter key `%s`", k)
 			}

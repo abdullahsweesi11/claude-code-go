@@ -1,6 +1,8 @@
 package tools
 
 import (
+	"context"
+
 	"github.com/openai/openai-go/v3"
 	"github.com/openai/openai-go/v3/packages/param"
 )
@@ -10,7 +12,7 @@ type ToolSpec struct {
 	Description        string
 	Properties         map[string]any
 	RequiredProperties []string
-	Handler            func(args map[string]any) (string, error)
+	Handler            func(ctx context.Context, args map[string]any) (string, error)
 }
 
 var tools = []ToolSpec{

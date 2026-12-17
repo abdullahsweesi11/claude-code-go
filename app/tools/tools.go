@@ -1,17 +1,18 @@
 package tools
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 
 	"github.com/openai/openai-go/v3"
 )
 
-func ExecuteToolCalls(calls []openai.ChatCompletionMessageToolCallUnion) []openai.ChatCompletionMessageParamUnion {
+func ExecuteToolCalls(ctx context.Context, calls []openai.ChatCompletionMessageToolCallUnion) []openai.ChatCompletionMessageParamUnion {
 	results := make([]openai.ChatCompletionMessageParamUnion, 0, len(calls))
 
 	for _, call := range calls {
-		output, err := executeToolCall(call)
+		output, err := executeToolCall(ctx, call)
 		if err != nil {
 			output = err.Error()
 		}
@@ -20,7 +21,7 @@ func ExecuteToolCalls(calls []openai.ChatCompletionMessageToolCallUnion) []opena
 	return results
 }
 
-func executeToolCall(call openai.ChatCompletionMessageToolCallUnion) (string, error) {
+func executeToolCall(ctx context.Context, call openai.ChatCompletionMessageToolCallUnion) (string, error) {
 	args := make(map[string]any, 2)
 	err := json.Unmarshal([]byte(call.Function.Arguments), &args)
 	if err != nil {
@@ -28,10 +29,11 @@ func executeToolCall(call openai.ChatCompletionMessageToolCallUnion) (string, er
 	}
 
 	for _, t := range tools {
-		if t.Name == call.Function.Name {
-			return t.Handler(args)
+		if t.Name != call.Function.Name {
+			continue
 		}
+		return t.Handler(ctx, args)
 	}
 
-	return "", fmt.Errorf("Unexpected tool call function `%s`", call.Function.Name)
+	return "", fmt.Errorf("unexpected tool call function `%s`", call.Function.Name)
 }
