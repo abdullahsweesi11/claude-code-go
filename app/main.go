@@ -7,6 +7,7 @@ import (
 	"os"
 
 	"github.com/codecrafters-io/claude-code-starter-go/app/client"
+	"github.com/codecrafters-io/claude-code-starter-go/app/lsp"
 	"github.com/codecrafters-io/claude-code-starter-go/app/skills"
 	"github.com/codecrafters-io/claude-code-starter-go/app/tools"
 )
@@ -22,8 +23,7 @@ func main() {
 	}
 
 	client.InitClient(tools.GetToolSpecs(), tools.ExecuteToolCalls)
-
-	_, err := LSPClientFromEnvironment()
+	err := lsp.InitLSP()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		os.Exit(1)

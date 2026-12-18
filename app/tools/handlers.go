@@ -4,31 +4,43 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"math"
 	"os"
 	"os/exec"
 	"strings"
 
 	"github.com/codecrafters-io/claude-code-starter-go/app/client"
+	"github.com/codecrafters-io/claude-code-starter-go/app/lsp"
 	"github.com/codecrafters-io/claude-code-starter-go/app/skills"
 	"github.com/openai/openai-go/v3"
 )
 
-func getArgument(args map[string]any, key string) (string, error) {
+func getArgument[T any](args map[string]any, key string) (T, error) {
+	var zero T
+
 	rawValue, ok := args[key]
 	if !ok {
-		return "", fmt.Errorf("missing '%s' parameter", key)
+		return zero, fmt.Errorf("missing '%s' parameter", key)
 	}
 
-	value, ok := rawValue.(string)
-	if !ok {
-		return "", fmt.Errorf("'%s' argument was %T (expected string)", key, rawValue)
+	if value, ok := rawValue.(T); ok {
+		return value, nil
 	}
 
-	return value, nil
+	if _, wantInt := any(zero).(int); wantInt {
+		if f, ok := rawValue.(float64); ok {
+			if math.Trunc(f) != f {
+				return zero, fmt.Errorf("'%s' argument was float (%v) not int", key, f)
+			}
+			return any(int(f)).(T), nil
+		}
+	}
+
+	return zero, fmt.Errorf("'%s' argument was %T (expected %T)", key, rawValue, zero)
 }
 
 func readFile(ctx context.Context, args map[string]any) (string, error) {
-	filePath, err := getArgument(args, "file_path")
+	filePath, err := getArgument[string](args, "file_path")
 	if err != nil {
 		return "", err
 	}
@@ -42,11 +54,11 @@ func readFile(ctx context.Context, args map[string]any) (string, error) {
 }
 
 func writeToFile(ctx context.Context, args map[string]any) (string, error) {
-	filePath, err := getArgument(args, "file_path")
+	filePath, err := getArgument[string](args, "file_path")
 	if err != nil {
 		return "", err
 	}
-	content, err := getArgument(args, "content")
+	content, err := getArgument[string](args, "content")
 	if err != nil {
 		return "", err
 	}
@@ -60,7 +72,7 @@ func writeToFile(ctx context.Context, args map[string]any) (string, error) {
 }
 
 func execCommand(ctx context.Context, args map[string]any) (string, error) {
-	command, err := getArgument(args, "command")
+	command, err := getArgument[string](args, "command")
 	if err != nil {
 		return "", err
 	}
@@ -82,12 +94,12 @@ func execCommand(ctx context.Context, args map[string]any) (string, error) {
 }
 
 func loadSkillBody(ctx context.Context, args map[string]any) (string, error) {
-	skillName, err := getArgument(args, "name")
+	skillName, err := getArgument[string](args, "name")
 	if err != nil {
 		return "", err
 	}
 
-	stringSkillArgs, err := getArgument(args, "args")
+	stringSkillArgs, err := getArgument[string](args, "args")
 	if err != nil {
 		return "", err
 	}
@@ -118,5 +130,31 @@ func loadSkillBody(ctx context.Context, args map[string]any) (string, error) {
 }
 
 func handleLSP(ctx context.Context, args map[string]any) (string, error) {
-	return "LSP is not implemented yet", nil
+	operation, err := getArgument[string](args, "operation")
+	if err != nil {
+		return "", err
+	}
+	filePath, err := getArgument[string](args, "filePath")
+	if err != nil {
+		return "", err
+	}
+	line, err := getArgument[int](args, "line")
+	if err != nil {
+		return "", err
+	}
+	character, err := getArgument[int](args, "character")
+	if err != nil {
+		return "", err
+	}
+
+	switch operation {
+	case "goToDefinition":
+		loc, err := lsp.GoToDefinition(filePath, line, character)
+		if err != nil {
+			return "", fmt.Errorf("An error occurred while handling the LSP tool call:\n%w", err)
+		}
+		return fmt.Sprintf("Defined in %s", loc), nil
+	default:
+		return "", fmt.Errorf("`%s` is not a valid operation", operation)
+	}
 }
