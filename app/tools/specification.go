@@ -72,6 +72,32 @@ var tools = []ToolSpec{
 		RequiredProperties: []string{"command"},
 		Handler:            loadSkillBody,
 	},
+	{
+		Name:        "LSP",
+		Description: "Returns the file, line, and character where a symbol is defined.",
+		Properties: map[string]any{
+			"operation": map[string]any{
+				"type": "string",
+				"enum": []string{"goToDefinition"},
+			},
+			"filePath": map[string]any{
+				"type":        "string",
+				"description": "Absolute path, or a path relative to the agent's current working directory.",
+			},
+			"line": map[string]any{
+				"type":        "integer",
+				"minimum":     1,
+				"description": "1-based line number of the symbol.",
+			},
+			"character": map[string]any{
+				"type":        "integer",
+				"minimum":     1,
+				"description": "1-based character offset in UTF-16 code units (same as character count for ASCII).",
+			},
+		},
+		RequiredProperties: []string{"operation", "filePath", "line", "character"},
+		Handler:            handleLSP,
+	},
 }
 
 func GetToolSpecs() []openai.ChatCompletionToolUnionParam {

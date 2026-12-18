@@ -23,11 +23,16 @@ func main() {
 
 	client.InitClient(tools.GetToolSpecs(), tools.ExecuteToolCalls)
 
+	_, err := LSPClientFromEnvironment()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "error: %v\n", err)
+		os.Exit(1)
+	}
+
 	ctx := context.Background()
 
 	var systemPrompts = make([]string, 0, 1)
 	var userPrompts []string
-	var err error
 
 	err = skills.LoadSkills()
 	if err != nil {

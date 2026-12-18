@@ -101,8 +101,7 @@ func loadSkillBody(ctx context.Context, args map[string]any) (string, error) {
 
 	skillBody := skills.HandleArguments(skill.Body, skillArgs)
 
-	// check whether the skill needs forking
-	// find a way to communicate that back
+	// check whether the skill needs forking to a sub-agent
 	if skill.Context == "fork" {
 		history := make([]openai.ChatCompletionMessageParamUnion, 0, 5)
 		history = append(history, openai.UserMessage(skillBody))
@@ -116,4 +115,8 @@ func loadSkillBody(ctx context.Context, args map[string]any) (string, error) {
 	}
 
 	return skillBody, nil
+}
+
+func handleLSP(ctx context.Context, args map[string]any) (string, error) {
+	return "LSP is not implemented yet", nil
 }
