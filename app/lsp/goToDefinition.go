@@ -7,6 +7,9 @@ import (
 )
 
 func GoToDefinition(filePath string, line, character int) (string, error) {
+	if client == nil {
+		return "", errors.New("LSP client has not been initialized")
+	}
 
 	wd, absoluteURI, content, err := getFileInfo(filePath)
 	if err != nil {
@@ -14,6 +17,9 @@ func GoToDefinition(filePath string, line, character int) (string, error) {
 	}
 
 	_, err = checkAndOpenFile(absoluteURI, content)
+	if err != nil {
+		return "", err
+	}
 
 	rawResult, err := client.Call(
 		"request",

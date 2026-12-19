@@ -1,13 +1,14 @@
 package lsp
 
 import (
+	"errors"
 	"net/url"
 	"os"
 	"path/filepath"
 )
 
 var client *LSPClient
-var openedFiles = make(map[string]struct{}, 5)
+var openedFiles = make(map[string]int, 5)
 
 type lspPosition struct {
 	Line      *int `json:"line"`
@@ -46,7 +47,28 @@ func generateDidOpenPayload(uri, languageId, text string) map[string]any {
 	}
 }
 
+func generateDidChangePayload(uri, newContent string) map[string]any {
+	return map[string]any{
+		"method": "textDocument/didChange",
+		"params": map[string]any{
+			"textDocument": map[string]any{
+				"uri":     uri,
+				"version": openedFiles[uri] + 1,
+			},
+			"contentChanges": []map[string]any{
+				{
+					"text": newContent,
+				},
+			},
+		},
+	}
+}
+
 func encodeAbsoluteURI(filePath, wd string) (string, error) {
+	if filepath.IsAbs(filePath) {
+		return "", errors.New("file path is already absolute")
+	}
+
 	absolutePath := filepath.Join(wd, filePath)
 	uri := &url.URL{
 		Scheme: "file",
@@ -105,8 +127,42 @@ func checkAndOpenFile(absoluteURI, content string) (bool, error) {
 		if err != nil {
 			return false, err
 		}
-		openedFiles[absoluteURI] = struct{}{}
+		openedFiles[absoluteURI] = 1
 		return false, nil
 	}
 	return true, nil
+}
+
+func SynchronizeEdits(filePath, newContent string) error {
+	if client == nil {
+		return nil
+	}
+
+	_, absoluteURI, _, err := getFileInfo(filePath)
+	if err != nil {
+		return err
+	}
+
+	alreadyOpened, err := checkAndOpenFile(absoluteURI, newContent)
+	if err != nil {
+		return err
+	}
+
+	if !alreadyOpened {
+		return nil
+	}
+
+	_, err = client.Call(
+		"notify",
+		generateDidChangePayload(
+			absoluteURI,
+			newContent,
+		),
+	)
+	if err != nil {
+		return err
+	}
+	openedFiles[absoluteURI] += 1
+
+	return nil
 }

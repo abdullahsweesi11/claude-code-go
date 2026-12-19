@@ -7,12 +7,19 @@ import (
 )
 
 func FindReferences(filePath string, line, character int) (map[string][]string, int, error) {
+	if client == nil {
+		return nil, 0, errors.New("LSP client has not been initialized")
+	}
+
 	wd, absoluteURI, content, err := getFileInfo(filePath)
 	if err != nil {
 		return nil, 0, err
 	}
 
 	_, err = checkAndOpenFile(absoluteURI, content)
+	if err != nil {
+		return nil, 0, err
+	}
 
 	rawResult, err := client.Call(
 		"request",

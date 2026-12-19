@@ -68,6 +68,11 @@ func writeToFile(ctx context.Context, args map[string]any) (string, error) {
 		return "", err
 	}
 
+	err = lsp.SynchronizeEdits(filePath, content)
+	if err != nil {
+		return "", err
+	}
+
 	return "File written successfully", nil
 }
 
