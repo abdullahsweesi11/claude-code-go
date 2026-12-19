@@ -154,6 +154,25 @@ func handleLSP(ctx context.Context, args map[string]any) (string, error) {
 			return "", fmt.Errorf("An error occurred while handling the LSP tool call:\n%w", err)
 		}
 		return fmt.Sprintf("Defined in %s", loc), nil
+	case "findReferences":
+		fileToRefs, numRefs, err := lsp.FindReferences(filePath, line, character)
+		if err != nil {
+			return "", fmt.Errorf("An error occurred while handling the LSP tool call:\n%w", err)
+		}
+
+		var res strings.Builder
+		fmt.Fprintf(&res, "Found %d references across %d files:\n", numRefs, len(fileToRefs))
+
+		for f, refs := range fileToRefs {
+			fmt.Fprintf(&res, "\n%s:\n", f)
+			for _, r := range refs {
+				fmt.Fprintf(&res, "Line %s\n", r)
+			}
+		}
+
+		fmt.Println(res.String())
+
+		return res.String(), nil
 	default:
 		return "", fmt.Errorf("`%s` is not a valid operation", operation)
 	}

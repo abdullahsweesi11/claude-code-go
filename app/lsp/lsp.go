@@ -1,9 +1,6 @@
 package lsp
 
 import (
-	"encoding/json"
-	"errors"
-	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -49,16 +46,6 @@ func generateDidOpenPayload(uri, languageId, text string) map[string]any {
 	}
 }
 
-func generateGoToDefinitionPayload(uri string, line, character int) map[string]any {
-	return map[string]any{
-		"method": "textDocument/definition",
-		"params": map[string](map[string]any){
-			"textDocument": map[string]any{"uri": uri},
-			"position":     map[string]any{"line": line, "character": character},
-		},
-	}
-}
-
 func encodeAbsoluteURI(filePath, wd string) (string, error) {
 	absolutePath := filepath.Join(wd, filePath)
 	uri := &url.URL{
@@ -83,87 +70,43 @@ func decodeAbsoluteURI(uri, wd string) (string, error) {
 	return relPath, nil
 }
 
-func convertToModelFormat(loc lspLocation, wd string) (string, error) {
-	if loc.URI == "" {
-		return "", errors.New("missing uri in language server's response")
-	}
-
-	if loc.Range == nil || loc.Range.Start == nil || loc.Range.End == nil {
-		return "", errors.New("missing range information in lanaguage server's response")
-	}
-
-	if loc.Range.Start.Line == nil || loc.Range.Start.Character == nil {
-		return "", errors.New("missing start position information in language server's response")
-	}
-
-	if loc.Range.End.Line == nil || loc.Range.End.Character == nil {
-		return "", errors.New("missing end position information in language server's response")
-	}
-
-	relPath, err := decodeAbsoluteURI(loc.URI, wd)
+// Returns the agent's working directory, absolute URI path of the requested file,
+// and the file's contents
+func getFileInfo(filePath string) (wd, absoluteURI, content string, err error) {
+	wd, err = os.Getwd()
 	if err != nil {
-		return "", err
+		return "", "", "", err
 	}
 
-	line := *loc.Range.Start.Line + 1
-	character := *loc.Range.Start.Character + 1
+	absoluteURI, err = encodeAbsoluteURI(filePath, wd)
+	if err != nil {
+		return "", "", "", err
+	}
 
-	return fmt.Sprintf("%s:%d:%d", relPath, line, character), nil
+	contentBytes, err := os.ReadFile(filePath)
+	if err != nil {
+		return "", "", "", err
+	}
+
+	return wd, absoluteURI, string(contentBytes), nil
 }
 
-func GoToDefinition(filePath string, line, character int) (string, error) {
-	wd, err := os.Getwd()
-	if err != nil {
-		return "", err
-	}
-
-	absoluteURI, err := encodeAbsoluteURI(filePath, wd)
-	if err != nil {
-		return "", err
-	}
-
-	content, err := os.ReadFile(filePath)
-	if err != nil {
-		return "", err
-	}
-
+// Returns whether the file was already opened or not
+func checkAndOpenFile(absoluteURI, content string) (bool, error) {
 	if _, opened := openedFiles[absoluteURI]; !opened {
-		_, err = client.Call(
+		_, err := client.Call(
 			"notify",
 			generateDidOpenPayload(
 				absoluteURI,
-				client.ExtensionToLanguage[filepath.Ext(filePath)],
+				client.ExtensionToLanguage[filepath.Ext(absoluteURI)],
 				string(content),
 			),
 		)
 		if err != nil {
-			return "", err
+			return false, err
 		}
 		openedFiles[absoluteURI] = struct{}{}
+		return false, nil
 	}
-
-	rawResult, err := client.Call(
-		"request",
-		generateGoToDefinitionPayload(
-			absoluteURI,
-			line-1,
-			character-1,
-		),
-	)
-	if err != nil {
-		return "", err
-	}
-
-	var loc lspLocation
-	err = json.Unmarshal(rawResult, &loc)
-	if err != nil {
-		return "", fmt.Errorf("JSON unmarshalling error: %v", err)
-	}
-
-	modelResult, err := convertToModelFormat(loc, wd)
-	if err != nil {
-		return "", err
-	}
-
-	return modelResult, nil
+	return true, nil
 }

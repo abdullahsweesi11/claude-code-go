@@ -74,11 +74,11 @@ var tools = []ToolSpec{
 	},
 	{
 		Name:        "LSP",
-		Description: "Returns the file, line, and character where a symbol is defined.",
+		Description: "Returns the file, line, and character where a symbol is defined, or where a definition is referenced.",
 		Properties: map[string]any{
 			"operation": map[string]any{
 				"type": "string",
-				"enum": []string{"goToDefinition"},
+				"enum": []string{"goToDefinition", "findReferences"},
 			},
 			"filePath": map[string]any{
 				"type":        "string",
