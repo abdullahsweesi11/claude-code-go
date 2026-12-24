@@ -16,6 +16,7 @@ func ExecuteToolCalls(ctx context.Context, calls []openai.ChatCompletionMessageT
 		if err != nil {
 			output = err.Error()
 		}
+
 		results = append(results, openai.ToolMessage(output, call.ID))
 	}
 	return results

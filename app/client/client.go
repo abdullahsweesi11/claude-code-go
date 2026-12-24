@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/codecrafters-io/claude-code-starter-go/app/lsp"
 	"github.com/openai/openai-go/v3"
 	"github.com/openai/openai-go/v3/option"
 )
@@ -76,6 +77,13 @@ func Run(ctx context.Context, userPrompts, systemPrompts []string) error {
 
 func AgentLoop(ctx context.Context, history []openai.ChatCompletionMessageParamUnion) (string, error) {
 	for {
+		// Drain LSP diagnostics
+		if err := lsp.ReadDiagnostics(); err != nil {
+			return "", err
+		}
+
+		appendDiagnosticsToLatestToolResult(history)
+
 		resp, err := SendMessage(ctx, history)
 		if err != nil {
 			return "", err
@@ -95,5 +103,15 @@ func AgentLoop(ctx context.Context, history []openai.ChatCompletionMessageParamU
 		}
 
 		history = append(history, executeTools(ctx, assistantMsg.ToolCalls)...)
+	}
+}
+
+func appendDiagnosticsToLatestToolResult(history []openai.ChatCompletionMessageParamUnion) {
+	for i := len(history) - 1; i >= 0; i-- {
+		if history[i].OfTool != nil {
+			content := history[i].OfTool.Content.OfString.Value
+			history[i].OfTool.Content.OfString = openai.String(lsp.AppendDiagnostics(content))
+			return
+		}
 	}
 }

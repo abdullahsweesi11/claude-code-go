@@ -175,8 +175,6 @@ func handleLSP(ctx context.Context, args map[string]any) (string, error) {
 			}
 		}
 
-		fmt.Println(res.String())
-
 		return res.String(), nil
 	default:
 		return "", fmt.Errorf("`%s` is not a valid operation", operation)

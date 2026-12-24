@@ -8,7 +8,8 @@ import (
 )
 
 var client *LSPClient
-var openedFiles = make(map[string]int, 5)
+
+var lastSentVersion = make(map[string]int, 5) // maps file URI to latest version
 
 type lspPosition struct {
 	Line      *int `json:"line"`
@@ -53,7 +54,7 @@ func generateDidChangePayload(uri, newContent string) map[string]any {
 		"params": map[string]any{
 			"textDocument": map[string]any{
 				"uri":     uri,
-				"version": openedFiles[uri] + 1,
+				"version": lastSentVersion[uri] + 1,
 			},
 			"contentChanges": []map[string]any{
 				{
@@ -115,7 +116,7 @@ func getFileInfo(filePath string) (wd, absoluteURI, content string, err error) {
 
 // Returns whether the file was already opened or not
 func checkAndOpenFile(absoluteURI, content string) (bool, error) {
-	if _, opened := openedFiles[absoluteURI]; !opened {
+	if _, opened := lastSentVersion[absoluteURI]; !opened {
 		_, err := client.Call(
 			"notify",
 			generateDidOpenPayload(
@@ -127,7 +128,7 @@ func checkAndOpenFile(absoluteURI, content string) (bool, error) {
 		if err != nil {
 			return false, err
 		}
-		openedFiles[absoluteURI] = 1
+		lastSentVersion[absoluteURI] = 1
 		return false, nil
 	}
 	return true, nil
@@ -162,7 +163,7 @@ func SynchronizeEdits(filePath, newContent string) error {
 	if err != nil {
 		return err
 	}
-	openedFiles[absoluteURI] += 1
+	lastSentVersion[absoluteURI] += 1
 
 	return nil
 }
