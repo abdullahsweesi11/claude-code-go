@@ -89,7 +89,6 @@ func convertLocationsToModelFormat(locs []lspLocation, wd string) (fileToRefs ma
 
 		line := *loc.Range.Start.Line + 1
 		character := *loc.Range.Start.Character + 1
-		fmt.Println(line, character)
 
 		fileToRefs[relPath] = append(fileToRefs[relPath], fmt.Sprintf("%d:%d", line, character))
 		numRefs++

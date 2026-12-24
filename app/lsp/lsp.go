@@ -1,7 +1,6 @@
 package lsp
 
 import (
-	"errors"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -66,11 +65,11 @@ func generateDidChangePayload(uri, newContent string) map[string]any {
 }
 
 func encodeAbsoluteURI(filePath, wd string) (string, error) {
-	if filepath.IsAbs(filePath) {
-		return "", errors.New("file path is already absolute")
+	absolutePath := filePath
+	if !filepath.IsAbs(filePath) {
+		absolutePath = filepath.Join(wd, filePath)
 	}
 
-	absolutePath := filepath.Join(wd, filePath)
 	uri := &url.URL{
 		Scheme: "file",
 		Path:   filepath.ToSlash(absolutePath),
